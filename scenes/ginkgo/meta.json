@@ -32,5 +32,10 @@
  "name": "서울숲 은행나무",
  "status": "ready",
  "file": "scenes/ginkgo/scene/lod-meta.json",
- "thumb": "scenes/ginkgo/thumb.jpg"
+ "thumb": "scenes/ginkgo/thumb.jpg",
+ "ground": {
+  "y": 0.087,
+  "scale": 1,
+  "scale_set": false
+ }
 }
