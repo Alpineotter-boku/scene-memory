@@ -1,10 +1,10 @@
-// Scene viewer: the SuperSplat viewer itself (PlayCanvas, MIT; vendor/pc) on a library scene, streamed level by
+// Scene viewer: the SuperSplat viewer itself (PlayCanvas, MIT; vendor/pc) on a place in scenes/, streamed level by
 // level like superspl.at (LOD), with its controls, settings and VR. On top of it:
 //  - a camera mode that works like a director's viewfinder (Cadrage, Artemis): pick an aspect ratio and a lens,
 //    the screen shows exactly that frame
-//  - saved camera angles with their camera markers (shots.js), the sun path (sun.js), plan / side / quarter views (plan.js),
-//    set design in the plan view: cameras, people and their blocking, notes (design.js)
-//  - the scene name, back to the library, and (with the upload key) "this view as cover and start view"
+//  - saved camera angles with their camera markers (shots.js), the sun path (sun.js), plan view (plan.js),
+//    cameras and people in the plan view (design.js)
+//  - the scene name and back to the place list. Everything is kept in this browser (api.js)
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import * as api from './api.js';
@@ -17,11 +17,7 @@ import { PROJECTION_PERSPECTIVE } from 'playcanvas';
 
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
-let meta = null, viewer = null, camEntity = null, canWrite = false, sun = null, shots = null, plan = null, design = null;
-// whose design is open (?d=<account>, mine by default) and the share link's key (?k=); canDesign: may I edit it
-const qs = new URLSearchParams(location.search);
-let me = null, dOwner = qs.get('d'), doc = null, canDesign = false;
-const dKey = qs.get('k') || '';
+let meta = null, viewer = null, camEntity = null, sun = null, shots = null, plan = null, design = null;
 
 // ================================================================= small helpers
 const fmtCount = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n || 0));
@@ -32,19 +28,14 @@ function message(text, error = false) { $('loadText').textContent = text || ''; 
 const ICON = {
   cam: '<svg viewBox="0 0 20 20"><rect x="2" y="6" width="11" height="9"/><path d="M13 9l5-3v9l-5-3"/><circle cx="5.5" cy="3.5" r="1.8"/><circle cx="10" cy="3.5" r="1.8"/></svg>',
   eye: '<svg viewBox="0 0 20 20"><path d="M1.5 10s3-5.5 8.5-5.5 8.5 5.5 8.5 5.5-3 5.5-8.5 5.5S1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.6"/></svg>',
-  cover: '<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12"/><path d="M2.5 13l4-4 3 3 3-3 5 5"/><circle cx="13.5" cy="7.5" r="1.2"/></svg>',
 };
 
 // ================================================================= open the scene
 async function openScene() {
   if (!id) { message('장면이 지정되지 않았습니다', true); return; }
-  const info = await api.info().catch(() => ({}));
-  me = info.user || null; canWrite = !!info.write;
-  if (!me && !dKey) { sessionStorage.setItem('previz:after', location.href); location.replace('./'); return; }   // log in first
   try { meta = await api.get(id); } catch (e) { meta = null; }
   if (!meta) { message('장면을 찾을 수 없습니다', true); return; }
-  if (meta.status !== 'ready') { message('아직 올리는 중입니다. 라이브러리에서 끝난 뒤 열어 주세요', true); return; }
-  document.title = `${meta.name} — Previz`;
+  document.title = `${meta.name} — Scene Memory`;
   $('name').textContent = meta.name;
   const levels = meta.lod_counts ? ` · ${meta.lod_counts.length}단계` : '';
   $('sub').textContent = `${fmtCount(meta.splats)} 스플랫${levels} · ${Math.round((meta.light_size || 0) / 1e6)} MB`;
@@ -81,8 +72,8 @@ async function openScene() {
     viewer.app.on('update', applyLens);
     viewer.app.on('update', applyForced);                           // a shot's own pose, while its picture renders
     if (sun) viewer.app.on('update', sun.draw);                    // after the lens: draws with this frame's camera
-    if (shots) viewer.app.on('update', shots.draw);
-    if (design) viewer.app.on('update', design.draw);
+    viewer.app.on('update', shots.draw);
+    viewer.app.on('update', design.draw);
     // a few frames of fresh overlays after the view changes (plan / camera mode): the camera settles over frames
     let viewKey = '', burst = 0;
     viewer.app.on('update', () => {
@@ -91,12 +82,11 @@ async function openScene() {
       if (burst > 0) { burst--; shots?.redraw(); design?.redraw(); }
     });
     window.__viewerReady = true;
-    if (meta.thumb_auto && canWrite) autoCover();
   });
 }
 
 // ================================================================= what is drawn over the scene (eye button)
-const MARKS = [['cam', '카메라'], ['person', '인물'], ['path', '동선'], ['text', '메모'], ['arrow', '화살표'], ['ruler', '자'], ['area', '영역']];
+const MARKS = [['cam', '카메라'], ['person', '인물'], ['path', '동선']];
 const marks = Object.fromEntries(MARKS.map(([k]) => [k, true]));
 /** the eye button opens a list: 모두 보기 (all on / off) and a tick for each kind */
 function mountMarks(root, btn) {
@@ -139,31 +129,20 @@ function mountOverlays() {
   const group = document.createElement('div');
   group.className = 'sse-buttonGroup';
   group.innerHTML = `<button id="camBtn" class="sse-controlButton pv-btn" title="카메라 모드 (C)">${ICON.cam}</button>`
-    + `<button id="coverBtn" class="sse-controlButton pv-btn" title="지금 화면을 표지·시작 시점으로" hidden>${ICON.cover}</button>`
-    + `<button id="marksBtn" class="sse-controlButton pv-btn pv-on" title="화면에 보일 것 고르기 (카메라·인물·메모)">${ICON.eye}</button>`;
+    + `<button id="marksBtn" class="sse-controlButton pv-btn pv-on" title="화면에 보일 것 고르기 (카메라·인물·동선)">${ICON.eye}</button>`;
   const spacer = bar.querySelector('.sse-spacer');
   bar.insertBefore(group, spacer ? spacer.nextSibling : bar.firstChild);
   $('camBtn').addEventListener('click', toggleCam);
-  $('coverBtn').addEventListener('click', () => saveCover());
   // annotations on / off: just the space when wanted
   mountMarks(root, $('marksBtn'));
-  $('coverBtn').hidden = !canWrite;
-  // shots, people and notes are saved into the open design; the rest (start view, geo, ground) into the scene
-  const dapi = {
-    ...api,
-    update: (sid, ch) => ('shots' in ch || 'people' in ch || 'notes' in ch ? api.saveDesign(sid, dOwner, dKey, ch) : api.update(sid, ch)),
-    putShot: (sid, shid, blob) => api.putDesignShot(sid, dOwner, dKey, shid, blob),
-    shotUrl: (sid, s) => api.designShotUrl(sid, dOwner, s),
-  };
   sun = createSun({
     root, ui, bar: group, meta, id, api, toast,
-    getViewer: () => viewer, getCam: () => camEntity, canWrite: () => canWrite, getGround: () => shots?.ground,
+    getViewer: () => viewer, getCam: () => camEntity, canWrite: () => true, getGround: () => shots?.ground,
   });
   window.__sun = sun;
   shots = createShots({
-    root, ui, bar: group, meta, id, api: dapi, toast,
-    getViewer: () => viewer, getCam: () => camEntity, canWrite: () => canDesign, getGeo: () => sun.geo,
-    linkParams: () => ({ d: dOwner || '', k: dKey || doc?.share?.key || '' }),
+    root, ui, bar: group, meta, id, api, toast,
+    getViewer: () => viewer, getCam: () => camEntity, canWrite: () => true, getGeo: () => sun.geo,
     cam: { state: camState, enter: enterCam, layout: layoutCam, currentView, flash, renderPose },
     drawPeople: (g, proj) => design?.drawPeople(g, proj), marks, setLevel, calib: sun.calib,
   });
@@ -180,7 +159,7 @@ function mountOverlays() {
   });
   window.__plan = plan;
   design = createDesign({
-    root, ui, id, meta, api: dapi, toast, getViewer: () => viewer, getCam: () => camEntity, canWrite: () => canDesign,
+    root, ui, id, meta, api, toast, getViewer: () => viewer, getCam: () => camEntity, canWrite: () => true,
     plan, shots, cam: camState, marks, capturing: () => !!forced,
   });
   plan.setHandler(design.handle);
@@ -206,86 +185,13 @@ function setLevel(L) {
   viewer.app.renderNextFrame = true;
 }
 
-// ================================================================= designs: whose, switch, share
+// ================================================================= the design (shots, people), kept in this browser
 async function loadDesign() {
-  if (!dOwner && me && !me.guest) dOwner = me.id;
-  if (dOwner) {
-    try { doc = await api.getDesign(id, dOwner, dKey); } catch (e) { doc = null; toast(e.status === 403 ? '이 설계를 볼 권한이 없습니다' : `설계를 불러오지 못했습니다: ${e.message}`); }
-  }
-  canDesign = !!doc?.can_edit;
-  // drawn before the scene was levelled (or levelled again): move its points along, and save that when allowed
-  const lv = doc && levelDesign(doc, meta.ground?.level);
-  if (lv) {
-    Object.assign(doc, lv);
-    if (canDesign) api.saveDesign(id, dOwner, dKey, { ...lv, level: meta.ground?.level || null }).catch((e) => toast(`설계를 새 수평에 맞춰 저장하지 못했습니다: ${e.message}`));
-  }
-  Object.assign(meta, { shots: doc?.shots || [], people: doc?.people || [], notes: doc?.notes || [] });
-  renderDesignBar();
-}
-function renderDesignBar() {
-  const bar = $('designBar');
-  const who = doc ? (doc.is_owner ? '내 설계' : `${esc(doc.owner_name)}${doc.owner_role ? ` · ${esc(doc.owner_role)}` : ''}의 설계`) : '설계 없음';
-  bar.innerHTML = `<span>${who}${doc && !doc.can_edit ? ' <em>보기 전용</em>' : ''}</span>`
-    + (me ? '<button data-a="list">설계 바꾸기 ▾</button>' : '')
-    + (doc?.is_owner ? '<button data-a="share">공유</button>' : '')
-    + '<button data-a="map" title="모든 카메라 위치를 위성지도에 표시합니다. 링크를 스태프와 공유하세요">현장 지도</button>'
-    + '<button data-a="ar" title="휴대폰 카메라 화면에 설계(카메라 · 인물 · 메모)를 겹쳐 봅니다">현장 AR</button>';
-  bar.hidden = false;
-}
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const designUrl = (owner, k = '') => {
-  const u = new URL(location.href); u.search = '';
-  u.searchParams.set('id', id); u.searchParams.set('d', owner); if (k) u.searchParams.set('k', k);
-  const a = qs.get('api'); if (a != null) u.searchParams.set('api', a);
-  return u.href;
-};
-$('designBar').addEventListener('click', async (e) => {
-  const a = e.target.closest('button')?.dataset.a;
-  if (a === 'list') {
-    let list = [];
-    try { list = await api.designs(id); } catch (err) { toast(err.message); return; }
-    if (me && !me.guest && !list.some((x) => x.mine)) list.unshift({ owner: me.id, mine: true, shots: 0, people: 0, notes: 0, can_edit: true });
-    const pop = $('designList');
-    pop.innerHTML = list.map((x) => `<a href="${esc(designUrl(x.owner))}" class="${x.owner === dOwner ? 'on' : ''}"><b>${x.mine ? '내 설계' : esc(x.owner_name)}</b>
-      <span>${x.mine ? '' : `${esc(x.owner_role || '')} · `}컷 ${x.shots} · 인물 ${x.people} · 메모 ${x.notes}${x.can_edit ? '' : ' · 보기 전용'}</span></a>`).join('')
-      || '<p>열 수 있는 설계가 없습니다</p>';
-    pop.hidden = !pop.hidden;
-  }
-  if (a === 'share') openShare();
-  if (a === 'map' || a === 'ar') shots?.openField(`${a}.html`);
-});
-document.addEventListener('pointerdown', (e) => { const p = $('designList'); if (!p.hidden && !p.contains(e.target) && !$('designBar').contains(e.target)) p.hidden = true; });
-function openShare() {
-  const sh = doc.share, d = document.createElement('div');
-  d.className = 'pv-ask pv-share';
-  d.innerHTML = `<p>설계 공유</p>
-    <label>링크가 있는 사람<select name="link">
-      <option value="none">열 수 없음 (아래 아이디만)</option><option value="view">누구나 보기만</option><option value="edit">누구나 편집</option></select></label>
-    <label>편집할 수 있는 아이디 <small>쉼표로 나눠 적기</small><input name="editors" value="${esc(sh.editors.map((x) => x.id).join(', '))}" placeholder="예: kim, lee" autocapitalize="off"></label>
-    <small class="pv-share-who">${sh.editors.length ? `지금 편집 가능: ${sh.editors.map((x) => `${esc(x.name)}(${esc(x.id)})`).join(', ')}` : '아직 편집할 수 있는 사람이 없습니다. 기본은 나만 고칠 수 있습니다.'}</small>
-    <div><button data-k="copy">링크 복사</button><button data-k="close">닫기</button><button data-k="save" class="main">저장</button></div>`;
-  d.querySelector('select').value = sh.link;
-  d.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') d.remove(); });
-  d.addEventListener('click', async (e) => {
-    const k = e.target.dataset.k;
-    if (k === 'close') d.remove();
-    if (k === 'copy') {
-      try { await navigator.clipboard.writeText(designUrl(dOwner, doc.share.key)); toast(doc.share.link === 'none' ? '링크를 복사했습니다 (링크 공유가 꺼져 있어 지정한 아이디만 열 수 있습니다)' : '링크를 복사했습니다'); }
-      catch (err) { prompt('링크를 복사하세요', designUrl(dOwner, doc.share.key)); }
-    }
-    if (k === 'save') {
-      const editors = d.querySelector('[name=editors]').value.split(/[\s,]+/).filter(Boolean);
-      try {
-        const r = await api.saveDesign(id, dOwner, '', { share: { link: d.querySelector('select').value, editors } });
-        doc.share = r.share;
-        const dropped = editors.filter((x) => !r.share.editors.some((y) => y.id === x.toLowerCase()));
-        toast(dropped.length ? `저장했습니다. 없거나 승인되지 않은 아이디는 뺐습니다: ${dropped.join(', ')}` : '공유 설정을 저장했습니다');
-        d.remove();
-      } catch (err) { toast(err.message); }
-    }
-  });
-  document.querySelector('.sse-viewer')?.appendChild(d) || document.body.appendChild(d);
-  d.querySelector('select').focus();
+  // drawn before the scene was levelled (or levelled again): move its points along and keep that
+  const lv = levelDesign(meta, meta.ground?.level);
+  if (lv) { Object.assign(meta, lv); await api.update(id, { ...lv, level: meta.ground?.level || null }); }
+  meta.shots = meta.shots || []; meta.people = meta.people || []; meta.notes = [];
+  await api.loadShots(id, meta.shots);
 }
 
 // ================================================================= camera mode (viewfinder)
@@ -382,7 +288,6 @@ function stepLens(d) {
   saveCamState(); layoutCam();
 }
 
-// ================================================================= cover image + start view
 // ================================================================= a shot's picture from its own pose
 let forced = null;                 // { eye, target, lens, aspect } while renderPose runs
 /** After everything else this frame: the camera at the forced pose, plain perspective with that lens. */
@@ -413,7 +318,6 @@ async function grab(w, h) {
   c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer, 0, r.width * r.height * 4), r.width, r.height), 0, 0);
   return c;
 }
-const jpeg = (c) => new Promise((res) => c.toBlob(res, 'image/jpeg', 0.86));
 function flash() { const f = $('frame'); f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); }
 
 function currentView() {
@@ -422,30 +326,6 @@ function currentView() {
   const d = mv.eye && mv.target ? Math.max(1, Math.hypot(mv.target[0] - mv.eye[0], mv.target[1] - mv.eye[1], mv.target[2] - mv.eye[2])) : 5;
   const r4 = (v) => Math.round(v * 1e4) / 1e4;
   return { eye: [p.x, p.y, p.z].map(r4), target: [p.x + f.x * d, p.y + f.y * d, p.z + f.z * d].map(r4) };
-}
-
-async function saveCover({ auto = false } = {}) {
-  if (!camEntity) return;
-  try {
-    const blob = await jpeg(await grab(640, 360));
-    await api.putThumb(id, blob, auto);
-    if (auto) { meta.thumb_auto = false; return; }
-    meta.view = (await api.update(id, { view: currentView() })).view || meta.view;
-    toast('지금 화면을 표지와 시작 시점으로 저장했습니다');
-  } catch (e) {
-    if (!auto) toast(e.status === 401 || e.status === 403 ? '로그인한 회원만 표지를 바꿀 수 있습니다' : `저장하지 못했습니다: ${e.message}`);
-  }
-}
-
-/** First open: replace the converter's rough cover with a real render, once the detail has streamed in. */
-function autoCover() {
-  let waited = 0;
-  const tick = () => {
-    waited += 500;
-    if (viewer.state.progress >= 100 || waited > 20000) setTimeout(() => saveCover({ auto: true }), 2500);
-    else setTimeout(tick, 500);
-  };
-  tick();
 }
 
 // ================================================================= wiring

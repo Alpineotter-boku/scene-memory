@@ -3,76 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Previz — 장면 라이브러리</title>
+<meta name="robots" content="noindex, nofollow">
+<title>Scene Memory — 장소 고르기</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="bar">
-    <a class="brand" href="./">SPACE TO SCENE <span>/ 프리비즈</span></a>
-    <nav class="nav"><a class="on" href="./">라이브러리</a></nav>
-  </div>
-  <div class="subbar wrap"><b>PREVIZ STUDIO</b><span><span id="where"></span><span id="who"></span></span></div>
-</header>
-
 <main>
-  <!-- not logged in: log in, or ask for an account (the admin approves it) -->
-  <section id="authBox" class="wrap auth" hidden>
-    <div class="auth-card">
-      <div class="auth-tabs" role="tablist"><button data-tab="login" aria-pressed="true">로그인</button><button data-tab="signup" aria-pressed="false">회원가입</button></div>
-      <form id="loginForm">
-        <label>아이디<input name="id" autocomplete="username" autocapitalize="off" required></label>
-        <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="btn primary" type="submit">로그인</button>
-        <p class="auth-note">지금은 관리자가 승인한 사람만 쓸 수 있습니다.</p>
-      </form>
-      <form id="signupForm" hidden>
-        <label>아이디<input name="id" autocomplete="username" autocapitalize="off" pattern="[a-z0-9_]{3,20}" title="영문 소문자·숫자·_ 3~20자" required></label>
-        <label>비밀번호<input name="password" type="password" autocomplete="new-password" minlength="4" required></label>
-        <label>비밀번호 확인<input name="password2" type="password" autocomplete="new-password" minlength="4" required></label>
-        <label>이름 (실명)<input name="name" autocomplete="name" maxlength="40" required></label>
-        <label>역할<input name="role" list="roles" maxlength="40" placeholder="예: 감독, 촬영감독, 미술감독"></label>
-        <datalist id="roles"><option>감독</option><option>촬영감독</option><option>미술감독</option><option>조명감독</option><option>프로듀서</option><option>조감독</option><option>연출부</option></datalist>
-        <label>소속 작품<input name="project" maxlength="80"></label>
-        <button class="btn primary" type="submit">가입 신청</button>
-        <p class="auth-note">관리자가 승인하면 로그인할 수 있습니다.</p>
-      </form>
-    </div>
-  </section>
-
-  <div id="libMain" hidden>
   <section class="wrap lib-head">
     <div>
-      <p class="kicker">Library</p>
-      <h1>장면 <span class="en">Scenes</span></h1>
-      <p class="lead">3DGS로 기록한 장소(.ply)를 올리고, 둘러보고, 카메라 앵글을 잡습니다.</p>
-    </div>
-    <div class="tools">
-      <span id="count" class="count"></span>
-      <div class="seg" role="group" aria-label="보기 방식">
-        <button id="asGrid" title="썸네일" aria-pressed="true"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6"/><rect x="9" y="1" width="6" height="6"/><rect x="1" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/></svg></button>
-        <button id="asList" title="목록" aria-pressed="false"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2"/><rect x="1" y="7" width="14" height="2"/><rect x="1" y="12" width="14" height="2"/></svg></button>
-      </div>
-      <label class="btn primary"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 11V2M4 6l4-4 4 4M2 11v3h12v-3"/></svg>PLY 올리기<input id="file" type="file" accept=".ply" multiple hidden></label>
+      <p class="kicker">Scene Memory</p>
+      <h1>장소 <span class="en">Places</span></h1>
+      <p class="lead">영화 속 장소에 들어가, 그곳에서의 기억을 사진으로 남깁니다.</p>
     </div>
   </section>
   <div class="wrap"><hr class="rule"></div>
   <section id="scenes" class="wrap scenes grid"></section>
-  </div>
-  <p class="wrap foot">PLY는 이 브라우저 안에서 슈퍼스플랫과 같은 단계별 스트리밍 형식(LOD · SOG, 약 1/10 크기)으로 바뀐 뒤 그것만 올라갑니다. 원본 PLY는 내 컴퓨터에 그대로 남습니다.</p>
 </main>
-
-<!-- the admin: approve accounts -->
-<dialog id="usersDlg" class="dlg"><form method="dialog"><h3>회원 관리</h3><div id="usersList"></div><div class="dlg-row"><button class="btn">닫기</button></div></form></dialog>
-<dialog id="pwDlg" class="dlg"><form id="pwForm"><h3>비밀번호 바꾸기</h3>
-  <label>지금 비밀번호<input name="old" type="password" autocomplete="current-password" required></label>
-  <label>새 비밀번호<input name="new" type="password" autocomplete="new-password" minlength="4" required></label>
-  <label>새 비밀번호 확인<input name="new2" type="password" autocomplete="new-password" minlength="4" required></label>
-  <div class="dlg-row"><button class="btn" type="button" data-close>취소</button><button class="btn primary">바꾸기</button></div></form></dialog>
-
-<div class="dropzone"><div>여기에 놓으면 PLY 파일을 올립니다</div></div>
-<script type="module" src="library.js"></script>
+<script type="module">
+  // scenes/index.json lists the places; each lives in scenes/<id>/ (meta.json, thumb.jpg, scene/ LOD files)
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const list = await (await fetch('scenes/index.json')).json();
+  document.getElementById('scenes').innerHTML = list.map((s) => `<a class="card" href="viewer.html?id=${encodeURIComponent(s.id)}">
+    <div class="thumb"><img src="scenes/${encodeURIComponent(s.id)}/thumb.jpg" alt="" loading="lazy"></div>
+    <div class="meta"><h3>${esc(s.name)}</h3></div></a>`).join('');
+</script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 // Heights need the floor (one click). Scene units are taken as metres; "거리 맞추기" corrects that with a known length.
 // A tilted capture is set level with three floor points or a pillar (bottom, top), previewed before it is saved.
 // A shot's GPS position comes from the scene's location and north (sun path) plus the GPS anchor (default: origin);
-// it opens in Google Maps (the app on phones), copies as text, and all shots show together on the field map (map.html).
+// it opens in Google Maps (the app on phones), copies as text,.
 // Shots can also be moved, turned and added in the plan view (design.js, through update / add below): their pictures
 // are rendered again from their own pose (renderPose), with the people standing in the scene drawn in.
 // Stored with the scene: meta.shots [{ id, n, color, eye, target, lens, aspect, v }], meta.ground { y, scale,
@@ -28,7 +28,7 @@ const colorOf = (s) => s.color || COLORS[((parseInt(s.n, 10) || 1) - 1) % COLORS
 const ink = (hex) => { const v = parseInt(hex.slice(1), 16); return ((v >> 16) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 1000 > 150 ? '#111' : '#fff'; };
 const ymdhm = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
-export function createShots({ root, ui, bar, meta, id, api, toast, getViewer, getCam, getGeo, canWrite, cam, drawPeople, marks, linkParams, setLevel, calib }) {
+export function createShots({ root, ui, bar, meta, id, api, toast, getViewer, getCam, getGeo, canWrite, cam, drawPeople, marks, setLevel, calib }) {
   let shots = Array.isArray(meta.shots) ? meta.shots.slice() : [];
   let ground = meta.ground || null;
   let open = false, active = null, editing = null, busy = false, picking = null, firstPoint = null, lastKey = '';
@@ -74,18 +74,6 @@ export function createShots({ root, ui, bar, meta, id, api, toast, getViewer, ge
   q('#anchorBtn').addEventListener('click', () => startPick('anchor'));
   q('#planeBtn').addEventListener('click', () => startPick('plane'));
   q('#pillarBtn').addEventListener('click', () => startPick('pillar'));
-  /** the field map or field AR for this design, in a new tab (the map's link is also copied for the crew) */
-  function openField(page) {
-    if (!gpsOf([0, 0, 0])) { toast('장면의 위도·경도가 아직 없습니다: 장면 보정 → 위치에서 한 번만 정해 주세요'); return; }
-    const u = new URL(page, location.href); u.search = '';
-    u.searchParams.set('id', id);
-    const lp = linkParams();
-    if (lp.d) u.searchParams.set('d', lp.d);
-    if (lp.k) u.searchParams.set('k', lp.k);
-    const apiParam = new URLSearchParams(location.search).get('api'); if (apiParam != null) u.searchParams.set('api', apiParam);
-    if (page === 'map.html') copy(u.href, '현장 지도 링크를 복사했습니다');
-    window.open(u.href, '_blank');
-  }
   q('#shotsList').addEventListener('click', (e) => {
     const li = e.target.closest('li'); if (!li) return;
     const s = shots.find((x) => x.id === li.dataset.id); if (!s) return;
@@ -504,6 +492,6 @@ export function createShots({ root, ui, bar, meta, id, api, toast, getViewer, ge
     draw, snap, setOpen, redraw, refresh: () => { renderList(); redraw(); },
     get open() { return open; }, get picking() { return !!picking; }, get ground() { return ground; },
     get list() { return shots; }, get active() { return active; }, set active(v) { active = v; renderList(); redraw(); },
-    update, add, go, openField, colorOf, height, gpsOf, bearing: (s) => sceneBearing(sub(s.target, s.eye), getGeo()),
+    update, add, go, colorOf, height, gpsOf, bearing: (s) => sceneBearing(sub(s.target, s.eye), getGeo()),
   };
 }

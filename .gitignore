@@ -1,7 +1,5 @@
-# scenes live in library/ (local) or R2 (online), never in git
-library/
+# converter deps and tests, never in git
 _test/
-worker/.r2-local/
 __pycache__/
 *.ply
 *.splat

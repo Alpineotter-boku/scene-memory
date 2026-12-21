@@ -1,0 +1,42 @@
+{
+ "format": "lod",
+ "splats": 400000,
+ "lod_counts": [
+  400000
+ ],
+ "view": {
+  "eye": [
+   2.0252,
+   1.2409,
+   2.5859
+  ],
+  "target": [
+   4.7457,
+   1.2409,
+   6.781
+  ],
+  "centre": [
+   2.0252,
+   0.5547,
+   2.5859
+  ],
+  "radius": 17.8216,
+  "ground": -0.3591,
+  "mode": "inside"
+ },
+ "light_size": 5102049,
+ "geo": {
+  "lat": 37.5446894,
+  "lon": 127.0384755,
+  "north_set": true,
+  "north": 147.0,
+  "date": "2026-11-10",
+  "time": "13:34",
+  "source": "Insta360 · 1770개 기록 평균"
+ },
+ "id": "seoulforest",
+ "name": "서울숲",
+ "status": "ready",
+ "file": "scenes/seoulforest/scene/lod-meta.json",
+ "thumb": "scenes/seoulforest/thumb.jpg"
+}
