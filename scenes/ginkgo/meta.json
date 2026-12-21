@@ -1,0 +1,36 @@
+{
+ "format": "lod",
+ "splats": 4993738,
+ "lod_counts": [
+  4993738,
+  2496869,
+  1248435,
+  624218
+ ],
+ "view": {
+  "eye": [
+   0.0481,
+   1.5711,
+   3.2173
+  ],
+  "target": [
+   0.3433,
+   1.5711,
+   -1.7739
+  ],
+  "centre": [
+   0.0481,
+   0.034,
+   3.2173
+  ],
+  "radius": 45.5583,
+  "ground": -0.0289,
+  "mode": "inside"
+ },
+ "light_size": 119649868,
+ "id": "ginkgo",
+ "name": "서울숲 은행나무",
+ "status": "ready",
+ "file": "scenes/ginkgo/scene/lod-meta.json",
+ "thumb": "scenes/ginkgo/thumb.jpg"
+}

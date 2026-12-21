@@ -11,8 +11,9 @@ Talk to the owner in Korean; keep UI text Korean.
 - People from a photo (2026-12-21, from Into the Frame segment.js / billboard.js): toolbar person+ button → photo →
   MediaPipe cuts the people out in the browser → one card stands on the floor where the view looks, facing the camera.
   No photo registration (정합): placed by hand (옮기기 = click the floor, 키 −/+, 돌리기, ✕). Shot pictures include it.
-- Places: outdoor, deep, layered (the autumn forest was liked best; tourist spots like 광화문 are not). The sample
-  `scenes/seoulforest` (서울숲, 5 MB) is the placeholder until film locations are scanned.
+- Places: outdoor, deep, layered (the autumn forest was liked best; tourist spots like 광화문 are not). Now one place:
+  `scenes/ginkgo` (서울숲 은행나무, `261110 Seoul Forest\[SeoulForest] 03 Ginkgo Tree.ply`, 5.0M splats, 115 MB in 121 files)
+  until film locations are scanned. No geo / north / floor set for it yet.
 - GitHub: `Alpineotter-boku/scene-memory` (public), Pages from `main` root → https://alpineotter-boku.github.io/scene-memory/
   Commit / push only when the owner asks ("올려줘"). `index.html` has `noindex, nofollow`; remove it when going public.
 
@@ -34,8 +35,12 @@ then http://127.0.0.1:8097/.
 | vendor/pc | PlayCanvas + supersplat-viewer (MIT). vendor/st + tools/ are the PLY converter, unused here (left from Previz) |
 
 Adding a place: convert the PLY in Previz (library page), copy `library/<id>/scene` and `thumb.jpg` to
-`scenes/<new-id>/`, write `scenes/<new-id>/meta.json` (see seoulforest; `file` = `scenes/<id>/scene/lod-meta.json`),
+`scenes/<new-id>/`, write `scenes/<new-id>/meta.json` (see ginkgo; `file` = `scenes/<id>/scene/lod-meta.json`),
 add it to `scenes/index.json`. GitHub refuses files over 100 MB; big scenes may need hosting elsewhere.
+For the cover, open the scene once in Previz (it saves a real render as thumb.jpg) and copy that.
+Converting without the upload dialog (how ginkgo was done): hard-link the PLY into the Previz root (`*.ply` is
+gitignored; `_test/` is hidden by server.py when PREVIZ_LIB is under it), run Previz server.py on a test library,
+log in there and call `window.__addUrl('<file>.ply', size)` on the library page; keep the browser pane in view.
 
 ## Things that bite (from Previz)
 
