@@ -267,3 +267,13 @@ body.plan-on .compass { bottom: 70px; }
    lands on the scene (and moves the view) instead of the button */
 #viewer .sse-controlsWrap.sse-faded-out, #viewer .sse-controlsWrap.sse-dimmed { visibility: visible; opacity: 1; }
 #groundInfo b { color: #ffcf4a; font-weight: 650; }
+/* people cut out of photos (cutout.js): top left, under the title */
+.cut-panel { right: auto; left: max(12px, env(safe-area-inset-left)); top: 64px; width: auto; max-width: calc(100% - 24px); }
+.cut-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.cut-row b { width: 18px; font-variant-numeric: tabular-nums; }
+.cut-row span { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.cut-row button { height: 28px; padding: 0 9px; border: 0; border-radius: 5px; background: rgba(255,255,255,.12); color: #fff; font: 650 12.5px var(--sans); cursor: pointer; }
+.cut-row button:hover { background: rgba(255,255,255,.24); }
+.cut-row button[aria-pressed="true"] { background: #2a78b4; }
+.cut-row .cut-del { background: none; color: rgba(255,255,255,.6); }
+.cut-note { margin: 6px 0 0; font-size: 12px; color: rgba(255,255,255,.55); }

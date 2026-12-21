@@ -3,7 +3,7 @@
 //  - a camera mode that works like a director's viewfinder (Cadrage, Artemis): pick an aspect ratio and a lens,
 //    the screen shows exactly that frame
 //  - saved camera angles with their camera markers (shots.js), the sun path (sun.js), plan view (plan.js),
-//    cameras and people in the plan view (design.js)
+//    cameras and people in the plan view (design.js), people cut out of a photo standing in the scene (cutout.js)
 //  - the scene name and back to the place list. Everything is kept in this browser (api.js)
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
@@ -12,12 +12,13 @@ import { createSun } from './sun.js';
 import { createShots } from './shots.js';
 import { createPlan } from './plan.js';
 import { createDesign } from './design.js';
+import { createCutouts } from './cutout.js';
 import { LEVEL0, levelDesign, levelPoint } from './geo.js';
 import { PROJECTION_PERSPECTIVE } from 'playcanvas';
 
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
-let meta = null, viewer = null, camEntity = null, sun = null, shots = null, plan = null, design = null;
+let meta = null, viewer = null, camEntity = null, sun = null, shots = null, plan = null, design = null, cutouts = null;
 
 // ================================================================= small helpers
 const fmtCount = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n || 0));
@@ -81,6 +82,7 @@ async function openScene() {
       if (k !== viewKey) { viewKey = k; burst = 30; }
       if (burst > 0) { burst--; shots?.redraw(); design?.redraw(); }
     });
+    cutouts.load();
     window.__viewerReady = true;
   });
 }
@@ -147,6 +149,8 @@ function mountOverlays() {
     drawPeople: (g, proj) => design?.drawPeople(g, proj), marks, setLevel, calib: sun.calib,
   });
   window.__shots = shots;
+  cutouts = createCutouts({ root, bar: group, meta, id, api, toast, getViewer: () => viewer, getCam: () => camEntity, getGround: () => shots.ground });
+  window.__cutouts = cutouts;
   // phones: one floating panel at a time (viewer.css "phones"), and the shot list waits for a tap
   const phone = () => matchMedia('(max-width: 640px), (max-height: 500px)').matches;
   if (phone()) shots.setOpen(false);

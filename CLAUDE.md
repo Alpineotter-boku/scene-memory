@@ -8,9 +8,9 @@ Talk to the owner in Korean; keep UI text Korean.
 - Started 2026-12-21 as a copy of Previz (`C:\3DGS_VR_Project\Previz`, history kept) with the server, accounts, upload,
   field map / AR and the plan-view notes (메모 · 화살표 · 자 · 영역) taken out. Previz goes on separately (it is the
   line toward SIGGRAPH Emerging Technologies); don't modify the Previz repo from here.
-- Still to add: cutting the person out of a photo and standing them in the scene — reuse Into the Frame
-  (`C:\3DGS_VR_Project\IntoTheFrame`: segment.js = MediaPipe in the browser, billboard.js = cut-out cards). No photo
-  registration (정합) needed: the person is placed by hand.
+- People from a photo (2026-12-21, from Into the Frame segment.js / billboard.js): toolbar person+ button → photo →
+  MediaPipe cuts the people out in the browser → one card stands on the floor where the view looks, facing the camera.
+  No photo registration (정합): placed by hand (옮기기 = click the floor, 키 −/+, 돌리기, ✕). Shot pictures include it.
 - Places: outdoor, deep, layered (the autumn forest was liked best; tourist spots like 광화문 are not). The sample
   `scenes/seoulforest` (서울숲, 5 MB) is the placeholder until film locations are scanned.
 - GitHub: `Alpineotter-boku/scene-memory` (public), Pages from `main` root → https://alpineotter-boku.github.io/scene-memory/
@@ -29,6 +29,7 @@ then http://127.0.0.1:8097/.
 | viewer.html · viewer.js · viewer.css | SuperSplat viewer (PlayCanvas) + camera mode (aspect + lens mm), level, eye-button list |
 | shots.js | saved camera angles (컷) and their pictures; 장면 보정 panel parts (level, floor, scale, anchor) |
 | plan.js · design.js · people3d.js | plan view; cameras and people (silhouettes + blocking) placed from above |
+| cutout.js · segment.js | people cut out of a photo (MediaPipe selfie segmenter, vendor/mp, offline) as cards in the scene; panel top left |
 | sun.js · geo.js | sun path, GPS from capture video, 장면 보정 (location, north arrow) |
 | vendor/pc | PlayCanvas + supersplat-viewer (MIT). vendor/st + tools/ are the PLY converter, unused here (left from Previz) |
 

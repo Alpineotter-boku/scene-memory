@@ -40,6 +40,10 @@ export async function putShot(id, sid, blob) {
   setUrl(`${id}/${sid}`, blob);
 }
 export const shotUrl = (id, s) => urls.get(`${id}/${s.id}`) || '';
+// other pictures of a scene (people cut out of photos: cutout.js), same store
+export const putBlob = (id, k, blob) => store('readwrite', (s) => s.put(blob, `${id}/${k}`));
+export const getBlob = (id, k) => store('readonly', (s) => s.get(`${id}/${k}`));
+export const dropBlob = (id, k) => store('readwrite', (s) => s.delete(`${id}/${k}`));
 /** before the list is drawn: the saved pictures of these shots */
 export async function loadShots(id, shots) {
   for (const s of shots) {
