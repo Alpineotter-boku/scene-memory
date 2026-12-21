@@ -13,7 +13,8 @@ Talk to the owner in Korean; keep UI text Korean.
   registration (정합) needed: the person is placed by hand.
 - Places: outdoor, deep, layered (the autumn forest was liked best; tourist spots like 광화문 are not). The sample
   `scenes/seoulforest` (서울숲, 5 MB) is the placeholder until film locations are scanned.
-- Commit / push only when the owner asks. No GitHub remote yet.
+- GitHub: `Alpineotter-boku/scene-memory` (public), Pages from `main` root → https://alpineotter-boku.github.io/scene-memory/
+  Commit / push only when the owner asks ("올려줘"). `index.html` has `noindex, nofollow`; remove it when going public.
 
 ## How it fits together
 
