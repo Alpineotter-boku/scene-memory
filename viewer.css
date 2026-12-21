@@ -270,6 +270,10 @@ body.plan-on .compass { bottom: 70px; }
 /* people cut out of photos (cutout.js): top left, under the title */
 .cut-panel { right: auto; left: max(12px, env(safe-area-inset-left)); top: 64px; width: auto; max-width: calc(100% - 24px); }
 .cut-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.cut-item + .cut-item { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.12); }
+.cut-mix { display: flex; align-items: center; gap: 8px; margin: 0 0 4px 24px; font-size: 12.5px; color: rgba(255,255,255,.8); }
+.cut-mix input { flex: 1; min-width: 90px; accent-color: #ffbe3c; }
+.cut-mix button { height: 24px; padding: 0 8px; border: 0; border-radius: 5px; background: rgba(255,255,255,.12); color: #fff; font: 650 12px var(--sans); cursor: pointer; }
 .cut-row b { width: 18px; font-variant-numeric: tabular-nums; }
 .cut-row span { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 .cut-row button { height: 28px; padding: 0 9px; border: 0; border-radius: 5px; background: rgba(255,255,255,.12); color: #fff; font: 650 12.5px var(--sans); cursor: pointer; }

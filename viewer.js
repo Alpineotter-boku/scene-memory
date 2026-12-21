@@ -149,7 +149,7 @@ function mountOverlays() {
     drawPeople: (g, proj) => design?.drawPeople(g, proj), marks, setLevel, calib: sun.calib,
   });
   window.__shots = shots;
-  cutouts = createCutouts({ root, bar: group, meta, id, api, toast, getViewer: () => viewer, getCam: () => camEntity, getGround: () => shots.ground });
+  cutouts = createCutouts({ root, bar: group, meta, id, api, toast, getViewer: () => viewer, getCam: () => camEntity, getGround: () => shots.ground, capture: grab });
   window.__cutouts = cutouts;
   // phones: one floating panel at a time (viewer.css "phones"), and the shot list waits for a tap
   const phone = () => matchMedia('(max-width: 640px), (max-height: 500px)').matches;

@@ -2,13 +2,18 @@
 // floor. The card comes from Into the Frame billboard.js: an alpha-tested quad in the opaque pass that writes depth, so
 // splats in front cover it; its back is a dark silhouette. No registration: a new card stands on the floor where the
 // view looks, facing the camera; then 옮기기 (click the floor), 키 −/+, 돌리기 (face the camera again), 지우기.
+// To sit in the scene's light: 빛 맞춤 pulls the cut-out's colours toward the scene around it (per channel mean / spread,
+// read from a small render with the card hidden; measured when placed or moved), and a soft shadow lies under the feet.
 // Shot pictures include the cards (they are in the render). Kept in this browser: meta.cutouts
-// [{ id, feet [x,y,z], h (m), yaw (deg), aspect (w / h) }], each cut-out PNG in IndexedDB (api.putBlob "cut-<id>").
-import { Entity, StandardMaterial, Texture, Color, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT } from 'playcanvas';
+// [{ id, feet [x,y,z], h (m), yaw (deg), aspect (w / h), mix (0–1), match { sm, ss, tm, ts } }],
+// each cut-out PNG (untouched) in IndexedDB (api.putBlob "cut-<id>").
+import { Entity, StandardMaterial, Texture, Color, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT, BLEND_NORMAL, Layer } from 'playcanvas';
 import { cutPeople } from './segment.js';
 
 const ICON = '<svg viewBox="0 0 20 20"><circle cx="10" cy="5" r="2.6"/><path d="M5 18v-4.5c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5V18"/><path d="M15.5 2.5v4M13.5 4.5h4"/></svg>';
+const MIX = 0.7;                                     // 빛 맞춤 to start with
 const uid = () => (Math.random().toString(36).slice(2) + '00000000').slice(0, 8);
+const r1 = (v) => Math.round(v * 10) / 10;
 
 function silhouette(canvas) {
   const W = canvas.width, H = canvas.height, r = Math.max(2, Math.round(H * 0.008));
@@ -25,9 +30,38 @@ function silhouette(canvas) {
   return out;
 }
 
-export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getCam, getGround }) {
+/** per channel mean and spread of pixels (alpha > 127 only when asked), every step-th pixel */
+function stats(data, { alpha = false, step = 1 } = {}) {
+  const s = [0, 0, 0], q = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4 * step) {
+    if (alpha && data[i + 3] < 128) continue;
+    for (let k = 0; k < 3; k++) { s[k] += data[i + k]; q[k] += data[i + k] * data[i + k]; }
+    n++;
+  }
+  if (!n) return null;
+  const m = s.map((v) => v / n);
+  return { m, s: q.map((v, k) => Math.max(4, Math.sqrt(Math.max(0, v / n - m[k] * m[k])))) };
+}
+/** the cut-out with its colours pulled toward the scene's: mix 0 = as photographed, 1 = the scene's mean and spread */
+function toned(src, match, mix) {
+  if (!match || !mix) return src;
+  const out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+  const g = out.getContext('2d'); g.drawImage(src, 0, 0);
+  const px = g.getImageData(0, 0, out.width, out.height), d = px.data;
+  // spread ratio kept near 1: the scene behind mixes sky and shade, which would blow up the person's contrast
+  const a = [0, 1, 2].map((k) => Math.min(1.25, Math.max(0.75, match.ts[k] / match.ss[k])));
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    for (let k = 0; k < 3; k++) { const x = d[i + k]; d[i + k] = x + ((x - match.sm[k]) * a[k] + match.tm[k] - x) * mix; }
+  }
+  g.putImageData(px, 0, 0);
+  return out;
+}
+
+export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getCam, getGround, capture }) {
   let list = Array.isArray(meta.cutouts) ? meta.cutouts : [];
-  const ents = new Map();                            // id -> { ent, quads, mats, texs }
+  const ents = new Map();                            // id -> { ent, quads, mats, texs, src (the untouched cut-out) }
   let placing = null;                                // id waiting for a floor click (옮기기)
 
   // ---------------------------------------------------------------- toolbar button, file input, panel
@@ -50,22 +84,49 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
   function render() {
     panel.hidden = !list.length;
     panel.innerHTML = `<div class="sun-head"><b>사진 속 사람</b><span>${list.length}명</span></div>`
-      + list.map((c, i) => `<div class="cut-row" data-id="${c.id}"><b>${i + 1}</b>
+      + list.map((c, i) => `<div class="cut-item" data-id="${c.id}"><div class="cut-row"><b>${i + 1}</b>
         <button data-a="move" aria-pressed="${placing === c.id}">${placing === c.id ? '바닥을 누르세요' : '옮기기'}</button>
         <button data-a="down" title="작게">−</button><span>${c.h.toFixed(2)} m</span><button data-a="up" title="크게">+</button>
-        <button data-a="face" title="지금 카메라 쪽으로 돌리기">돌리기</button><button data-a="del" class="cut-del" title="지우기">✕</button></div>`).join('')
-      + '<p class="cut-note">사진 한 장에 여러 사람이 있으면 한 장의 카드로 섭니다.</p>';
+        <button data-a="face" title="지금 카메라 쪽으로 돌리기">돌리기</button><button data-a="del" class="cut-del" title="지우기">✕</button></div>
+        <label class="cut-mix">빛 맞춤<input type="range" data-a="mix" min="0" max="100" value="${Math.round((c.mix ?? MIX) * 100)}"><button data-a="remeasure" title="지금 자리의 빛을 다시 읽기">다시 읽기</button></label></div>`).join('')
+      + '<p class="cut-note">빛 맞춤: 사람의 색을 주변 장면의 색에 맞춥니다. 사진 한 장에 여러 사람이 있으면 한 장의 카드로 섭니다.</p>';
   }
+  const itemOf = (e) => list.find((x) => x.id === e.target.closest('.cut-item')?.dataset.id);
   panel.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-a]')?.dataset.a, row = e.target.closest('.cut-row'); if (!a || !row) return;
-    const c = list.find((x) => x.id === row.dataset.id); if (!c) return;
+    const a = e.target.closest('button[data-a]')?.dataset.a, c = itemOf(e); if (!a || !c) return;
     if (a === 'move') { placing = placing === c.id ? null : c.id; render(); }
-    if (a === 'up' || a === 'down') { c.h = Math.round(Math.max(0.3, Math.min(5, c.h + (a === 'up' ? 0.05 : -0.05))) * 100) / 100; place(c); save(); }
+    if (a === 'up' || a === 'down') { c.h = Math.round(Math.max(0.3, Math.min(5, c.h + (a === 'up' ? 0.05 : -0.05))) * 100) / 100; place(c); render(); save(); }
     if (a === 'face') { faceCamera(c); place(c); save(); }
+    if (a === 'remeasure') measure(c).then(save);
     if (a === 'del') remove(c);
+  });
+  panel.addEventListener('input', (e) => {
+    const c = e.target.dataset.a === 'mix' && itemOf(e); if (!c) return;
+    c.mix = +e.target.value / 100; tone(c); save();
   });
 
   // ---------------------------------------------------------------- the cards in the scene
+  let shadowMat = null, shadowLayer = null;
+  /** a soft dark ellipse for under the feet (one texture, material and layer for every card). Its own layer, drawn
+   *  after the splats: in the scene's layer the floor splats were drawn over it */
+  function shadowMaterial(app) {
+    if (shadowMat) return shadowMat;
+    shadowLayer = new Layer({ name: 'cutout-shadow' });
+    app.scene.layers.push(shadowLayer);
+    const cc = getCam().camera; cc.layers = [...cc.layers, shadowLayer.id];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(0,0,0,.78)'); gr.addColorStop(0.35, 'rgba(0,0,0,.55)'); gr.addColorStop(0.7, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const tex = new Texture(app.graphicsDevice, { name: 'cut-shadow', width: 128, height: 128, format: PIXELFORMAT_SRGBA8, mipmaps: true });
+    tex.setSource(cv);
+    const m = shadowMat = new StandardMaterial();
+    m.useLighting = false; m.useSkybox = false; m.useFog = false;
+    m.diffuse = new Color(0, 0, 0); m.emissive = new Color(0, 0, 0);
+    m.opacityMap = tex; m.opacityMapChannel = 'a'; m.blendType = BLEND_NORMAL; m.depthWrite = false;
+    m.update();
+    return m;
+  }
   function make(c, canvas) {
     const app = getViewer().app;
     const texOf = (cv) => { const t = new Texture(app.graphicsDevice, { name: 'cutout', width: cv.width, height: cv.height, format: PIXELFORMAT_SRGBA8, mipmaps: true }); t.setSource(cv); return t; };
@@ -77,7 +138,7 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
       m.update();
       return m;
     };
-    const texs = [texOf(canvas), texOf(silhouette(canvas))], mats = [material(texs[0], CULLFACE_BACK), material(texs[1], CULLFACE_FRONT)];
+    const texs = [texOf(toned(canvas, c.match, c.mix ?? MIX)), texOf(silhouette(canvas))], mats = [material(texs[0], CULLFACE_BACK), material(texs[1], CULLFACE_FRONT)];
     const ent = new Entity('cutout'), quads = [];
     for (const m of mats) {
       const quad = new Entity('cutout-quad');
@@ -86,18 +147,58 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
       quad.setLocalEulerAngles(90, 0, 0);            // the plane (facing +Y) stands up, facing +Z
       ent.addChild(quad); quads.push(quad);
     }
+    // shortcut: the shadow is blended over everything drawn before it, so a tree trunk standing in front of the feet
+    // gets it too (splats write no depth; the card does, so the person's own legs stay clear); fine in the open
+    const shadow = new Entity('cutout-shadow');
+    const sm = shadowMaterial(app);
+    shadow.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: false, layers: [shadowLayer.id] });
+    shadow.render.material = sm;
+    ent.addChild(shadow);
     app.root.addChild(ent);
-    ents.set(c.id, { ent, quads, mats, texs });
+    ents.set(c.id, { ent, quads, shadow, mats, texs, src: canvas });
     place(c);
   }
   /** size, feet and turn from the record */
   function place(c) {
     const e = ents.get(c.id); if (!e) return;
-    const h = c.h / scale(), w = h * c.aspect;
+    const h = c.h / scale(), w = h * c.aspect, sw = Math.max(w * 1.6, h * 0.45);
     for (const q of e.quads) { q.setLocalScale(w, 1, h); q.setLocalPosition(0, h / 2, 0); }
+    e.shadow.setLocalScale(sw, 1, sw * 0.6);
+    e.shadow.setLocalPosition(0, 0.01 / scale(), 0);  // just above the floor
     e.ent.setPosition(c.feet[0], c.feet[1], c.feet[2]);
     e.ent.setEulerAngles(0, c.yaw, 0);
     getViewer().app.renderNextFrame = true;
+  }
+  function tone(c) {
+    const e = ents.get(c.id); if (!e) return;
+    e.texs[0].setSource(toned(e.src, c.match, c.mix ?? MIX));
+    getViewer().app.renderNextFrame = true;
+  }
+  /** read the scene's colours around where the card stands (the card hidden), then tone the card to them */
+  async function measure(c) {
+    const e = ents.get(c.id), cam = getCam(); if (!e || !cam || !capture) return;
+    const W = root.clientWidth, H = root.clientHeight, w = 320, h = Math.max(1, Math.round(w * H / W)), k = w / W;
+    e.ent.enabled = false;
+    let cv;
+    try { cv = await capture(w, h); } catch (err) { console.warn(err); return; } finally { e.ent.enabled = true; getViewer().app.renderNextFrame = true; }
+    // the card's box on screen, widened: the scene right around and behind the person
+    const hh = c.h / scale(), fw = cam.forward, pos = cam.getPosition();
+    const ahead = (p) => (p[0] - pos.x) * fw.x + (p[1] - pos.y) * fw.y + (p[2] - pos.z) * fw.z > 0.05;
+    const top = [c.feet[0], c.feet[1] + hh, c.feet[2]];
+    let x0 = 0, y0 = 0, x1 = w, y1 = h;
+    if (ahead(c.feet) && ahead(top)) {
+      const f = cam.camera.worldToScreen(new Vec3(...c.feet)), t = cam.camera.worldToScreen(new Vec3(...top));
+      const ph = Math.abs(f.y - t.y) * k, cx = f.x * k, half = Math.max(12, ph * c.aspect * 1.4);
+      x0 = Math.max(0, Math.round(cx - half)); x1 = Math.min(w, Math.round(cx + half));
+      y0 = Math.max(0, Math.round(t.y * k - ph * 0.1)); y1 = Math.min(h, Math.round(f.y * k + ph * 0.1));
+      if (x1 - x0 < 8 || y1 - y0 < 8) { x0 = 0; y0 = 0; x1 = w; y1 = h; }      // off screen: the whole view
+    }
+    const tgt = stats(cv.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data);
+    const sd = e.src.getContext('2d').getImageData(0, 0, e.src.width, e.src.height).data;
+    const src = stats(sd, { alpha: true, step: Math.max(1, Math.floor(sd.length / 4 / 200000)) });
+    if (!tgt || !src) return;
+    c.match = { sm: src.m.map(r1), ss: src.s.map(r1), tm: tgt.m.map(r1), ts: tgt.s.map(r1) };
+    tone(c);
   }
   function faceCamera(c) {
     const p = getCam().getPosition();
@@ -126,12 +227,13 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
     try { cut = await cutPeople(img); } catch (e) { console.error(e); toast(`사람을 오려 내지 못했습니다: ${e.message}`); return; }
     finally { URL.revokeObjectURL(img.src); }
     if (!cut) { toast('사진에서 사람을 찾지 못했습니다'); return; }
-    const c = { id: uid(), feet: ahead(), h: 1.7, yaw: 0, aspect: Math.round(cut.canvas.width / cut.canvas.height * 1e4) / 1e4 };
+    const c = { id: uid(), feet: ahead(), h: 1.7, yaw: 0, aspect: Math.round(cut.canvas.width / cut.canvas.height * 1e4) / 1e4, mix: MIX };
     faceCamera(c);
     const blob = await new Promise((ok) => cut.canvas.toBlob(ok, 'image/png'));
     await api.putBlob(id, `cut-${c.id}`, blob).catch((e) => toast(`사진을 저장하지 못했습니다: ${e.message}`));
     list = [...list, c];
-    make(c, cut.canvas); render(); save();
+    make(c, cut.canvas); render();
+    await measure(c); save();
     toast('사람을 세웠습니다. 옮기기 · 크기로 자리를 잡고, 카메라 모드에서 찍어 보세요');
   }
   async function remove(c) {
@@ -166,7 +268,8 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
     if (!(Math.abs(dy) > 1e-6 && t > 0)) { toast('바닥을 눌러 주세요'); return; }
     c.feet = [pos.x + (far.x - pos.x) * t, y, pos.z + (far.z - pos.z) * t].map((v) => Math.round(v * 1e4) / 1e4);
     faceCamera(c); placing = null;
-    place(c); render(); save();
+    place(c); render();
+    measure(c).then(save);
   }, true);
   window.addEventListener('keydown', (e) => { if (placing && e.code === 'Escape') { placing = null; render(); e.stopImmediatePropagation(); } }, true);
 
