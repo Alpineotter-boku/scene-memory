@@ -11,6 +11,9 @@ Talk to the owner in Korean; keep UI text Korean.
 - People from a photo (2026-12-21, from Into the Frame segment.js / billboard.js): toolbar person+ button → photo →
   MediaPipe cuts the people out in the browser → one card stands on the floor where the view looks, facing the camera.
   No photo registration (정합): placed by hand (옮기기 = click the floor, 키 −/+, 돌리기, ✕). Shot pictures include it.
+  Feet: the pose model (vendor/mp/pose_landmarker_full.task, segment.js feetOf) guesses them, also below a photo cut
+  off at the knees or waist; the card is padded with nothing down to there, so the cut-off body floats at its true
+  height instead of standing on its knees. No body found: the cut-out's bottom.
   To blend in: 빛 맞춤 (per-channel colour transfer toward the scene right around the card, read from a 320 px render
   with the card hidden; slider 0–100 %, 70 % by default; 다시 읽기) and a soft shadow under the feet, in its own layer
   after the splats (the floor splats covered it in the scene's layer).

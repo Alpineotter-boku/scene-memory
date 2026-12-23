@@ -1,15 +1,16 @@
 // People cut out of a photo (segment.js, MediaPipe in the browser), standing in the scene as flat cards, feet on the
 // floor. The card comes from Into the Frame billboard.js: an alpha-tested quad in the opaque pass that writes depth, so
 // splats in front cover it; its back is a dark silhouette. No registration: a new card stands on the floor where the
-// view looks, facing the camera; then 옮기기 (click the floor), 키 −/+, 돌리기 (face the camera again), 지우기, and
+// view looks, facing the camera. The card's bottom is the feet the pose model guesses, below the photo's edge when the
+// photo is cut off (the card is padded with nothing down to there), so a half-body photo does not stand on its knees; then 옮기기 (click the floor), 키 −/+, 돌리기 (face the camera again), 지우기, and
 // 화살표: the engine's gizmos (as Into the Frame's 사진 위치 수정) to move / turn / size it freely.
 // To sit in the scene's light: 빛 맞춤 pulls the cut-out's colours toward the scene around it (per channel mean / spread,
 // read from a small render with the card hidden; measured when placed or moved), and a soft shadow lies under the feet.
 // Shot pictures include the cards (they are in the render). Kept in this browser: meta.cutouts
-// [{ id, feet [x,y,z], h (m), yaw (deg), rot [x,y,z] (deg, after 화살표 turning), aspect (w / h), mix (0–1), match { sm, ss, tm, ts } }],
+// [{ id, feet [x,y,z], fx (feet across the card, 0–1), h (m, head to feet), yaw (deg), rot [x,y,z] (deg, after 화살표 turning), aspect (w / h), mix (0–1), match { sm, ss, tm, ts } }],
 // each cut-out PNG (untouched) in IndexedDB (api.putBlob "cut-<id>").
 import { Entity, StandardMaterial, Texture, Color, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT, BLEND_NORMAL, Layer, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'playcanvas';
-import { cutPeople } from './segment.js';
+import { cutPeople, feetOf } from './segment.js?v=20261223';
 
 const ICON = '<svg viewBox="0 0 20 20"><circle cx="10" cy="5" r="2.6"/><path d="M5 18v-4.5c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5V18"/><path d="M15.5 2.5v4M13.5 4.5h4"/></svg>';
 const MIX = 0.7;                                     // 빛 맞춤 to start with
@@ -59,6 +60,17 @@ function toned(src, match, mix) {
   }
   g.putImageData(px, 0, 0);
   return out;
+}
+
+/** the cut-out made to end at the feet: padded with nothing below when the photo cut them off, trimmed when the mask
+ *  runs below them (a shadow); fx = the feet across it. No feet found: the cut-out's own bottom, feet in the middle */
+function onFeet(cut, foot) {
+  const [x0, y0, x1, y1] = cut.box, bh = y1 - y0;
+  if (!foot) return { canvas: cut.canvas, fx: 0.5 };
+  const bottom = Math.min(Math.max(foot[1], y0 + bh * 0.4), y0 + bh * 6);   // a wild guess is kept within reason (6: a photo cut off at the chest)
+  const out = document.createElement('canvas'); out.width = cut.canvas.width; out.height = Math.round(bottom - y0);
+  out.getContext('2d').drawImage(cut.canvas, 0, 0);
+  return { canvas: out, fx: Math.min(1, Math.max(0, (foot[0] - x0) / (x1 - x0))) };
 }
 
 export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getCam, getGround, capture }) {
@@ -167,7 +179,7 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
   function place(c) {
     const e = ents.get(c.id); if (!e) return;
     const h = c.h / scale(), w = h * c.aspect, sw = Math.max(w * 1.6, h * 0.45);
-    for (const q of e.quads) { q.setLocalScale(w, 1, h); q.setLocalPosition(0, h / 2, 0); }
+    for (const q of e.quads) { q.setLocalScale(w, 1, h); q.setLocalPosition((0.5 - (c.fx ?? 0.5)) * w, h / 2, 0); }   // feet on the spot
     e.shadow.setLocalScale(sw, 1, sw * 0.6);
     e.shadow.setLocalPosition(0, 0.01 / scale(), 0);  // just above the floor
     e.ent.setPosition(c.feet[0], c.feet[1], c.feet[2]);
@@ -274,16 +286,23 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
     let img;
     try { img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('이 사진을 열 수 없습니다 (JPEG나 PNG로 바꿔 주세요)')); i.src = URL.createObjectURL(f); }); }
     catch (e) { toast(e.message); return; }
+    // a phone photo (up to 48 MP) is cut at most 2048 px long: full size, the copies in cutPeople stalled the page
+    const k = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight)), small = document.createElement('canvas');
+    small.width = Math.round(img.naturalWidth * k); small.height = Math.round(img.naturalHeight * k);
+    small.getContext('2d').drawImage(img, 0, 0, small.width, small.height);
     let cut = null;
-    try { cut = await cutPeople(img); } catch (e) { console.error(e); toast(`사람을 오려 내지 못했습니다: ${e.message}`); return; }
+    try { cut = await cutPeople(small); } catch (e) { console.error(e); toast(`사람을 오려 내지 못했습니다: ${e.message}`); return; }
     finally { URL.revokeObjectURL(img.src); }
     if (!cut) { toast('사진에서 사람을 찾지 못했습니다'); return; }
-    const c = { id: uid(), feet: ahead(), h: 1.7, yaw: 0, aspect: Math.round(cut.canvas.width / cut.canvas.height * 1e4) / 1e4, mix: MIX };
+    let foot = null;
+    try { foot = await feetOf(small, cut.box); } catch (e) { console.warn(e); }
+    const card = onFeet(cut, foot);
+    const c = { id: uid(), feet: ahead(), fx: r4(card.fx), h: 1.7, yaw: 0, aspect: r4(card.canvas.width / card.canvas.height), mix: MIX };
     faceCamera(c);
-    const blob = await new Promise((ok) => cut.canvas.toBlob(ok, 'image/png'));
+    const blob = await new Promise((ok) => card.canvas.toBlob(ok, 'image/png'));
     await api.putBlob(id, `cut-${c.id}`, blob).catch((e) => toast(`사진을 저장하지 못했습니다: ${e.message}`));
     list = [...list, c];
-    make(c, cut.canvas); render();
+    make(c, card.canvas); render();
     await measure(c); save();
     toast('사람을 세웠습니다. 옮기기 · 크기로 자리를 잡고, 카메라 모드에서 찍어 보세요');
   }
