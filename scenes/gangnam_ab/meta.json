@@ -1,0 +1,36 @@
+{
+ "format": "lod",
+ "splats": 8668684,
+ "lod_counts": [
+  8668684,
+  4334342,
+  2167171,
+  1083586
+ ],
+ "view": {
+  "eye": [
+   -18.881,
+   0.5825,
+   -55.0349
+  ],
+  "target": [
+   -17.2722,
+   0.5825,
+   -50.3007
+  ],
+  "centre": [
+   -18.881,
+   0.5573,
+   -55.0349
+  ],
+  "radius": 93.2439,
+  "ground": -1.0175,
+  "mode": "inside"
+ },
+ "light_size": 202875018,
+ "id": "gangnam_ab",
+ "name": "강남역 골목 (A·B)",
+ "status": "ready",
+ "file": "scenes/gangnam_ab/scene/lod-meta.json",
+ "thumb": "scenes/gangnam_ab/thumb.jpg"
+}

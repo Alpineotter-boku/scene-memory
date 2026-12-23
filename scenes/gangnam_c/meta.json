@@ -1,0 +1,36 @@
+{
+ "format": "lod",
+ "splats": 4989066,
+ "lod_counts": [
+  4989066,
+  2494533,
+  1247267,
+  623634
+ ],
+ "view": {
+  "eye": [
+   0.6899,
+   1.2696,
+   3.0486
+  ],
+  "target": [
+   2.1254,
+   1.2696,
+   7.8381
+  ],
+  "centre": [
+   0.6899,
+   0.8694,
+   3.0486
+  ],
+  "radius": 72.2035,
+  "ground": -0.3304,
+  "mode": "inside"
+ },
+ "light_size": 117375515,
+ "id": "gangnam_c",
+ "name": "강남역 골목 (C)",
+ "status": "ready",
+ "file": "scenes/gangnam_c/scene/lod-meta.json",
+ "thumb": "scenes/gangnam_c/thumb.jpg"
+}
