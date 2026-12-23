@@ -24,6 +24,11 @@ Talk to the owner in Korean; keep UI text Korean.
   `VID_20261110_134244_00_025_dataset/.progress/model.bin`, 164-byte records, [R|t] float32 at the start, t = camera
   centre, same frame as the splat). The first lap (stick fully up, about 2.45 m) runs 2.64 units above the ground
   (IQR 2.60–2.68); the chest lap starts near 1.5 units but drifts lower, so it was not used). No geo / north yet.
+- Gangnam alley (`gangnam_ab` = spots A+B merged, from Previz library; `gangnam_c` = spot C, converted with
+  Previz's vendor/st/convert-lod.js in node). No camera path for these (only .insv on D:). ground.y = floor-plane fit
+  of viewer picks under the start view (A·B −0.82, C −0.18). scale 0.93: Spirula scenes look near-metric and consistent
+  (A and B registered at scale 0.999; ginkgo measured 0.929); checks: manhole ≈ 0.8 units (~0.7–0.75 m),
+  C's pipe barricade ≈ 0.84 units (~0.8 m type). Expect ±10 %. Both upright (poles within 1°); A·B's 4° floor tilt is the road.
 - GitHub: `Alpineotter-boku/scene-memory` (public), Pages from `main` root → https://alpineotter-boku.github.io/scene-memory/
   Commit / push only when the owner asks ("올려줘"). `index.html` has `noindex, nofollow`; remove it when going public.
 

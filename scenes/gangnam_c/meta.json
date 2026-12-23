@@ -32,5 +32,10 @@
  "name": "강남역 골목 (C)",
  "status": "ready",
  "file": "scenes/gangnam_c/scene/lod-meta.json",
- "thumb": "scenes/gangnam_c/thumb.jpg"
+ "thumb": "scenes/gangnam_c/thumb.jpg",
+ "ground": {
+  "y": -0.18,
+  "scale": 0.93,
+  "scale_set": true
+ }
 }
