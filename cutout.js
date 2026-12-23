@@ -1,19 +1,21 @@
 // People cut out of a photo (segment.js, MediaPipe in the browser), standing in the scene as flat cards, feet on the
 // floor. The card comes from Into the Frame billboard.js: an alpha-tested quad in the opaque pass that writes depth, so
 // splats in front cover it; its back is a dark silhouette. No registration: a new card stands on the floor where the
-// view looks, facing the camera; then 옮기기 (click the floor), 키 −/+, 돌리기 (face the camera again), 지우기.
+// view looks, facing the camera; then 옮기기 (click the floor), 키 −/+, 돌리기 (face the camera again), 지우기, and
+// 화살표: the engine's gizmos (as Into the Frame's 사진 위치 수정) to move / turn / size it freely.
 // To sit in the scene's light: 빛 맞춤 pulls the cut-out's colours toward the scene around it (per channel mean / spread,
 // read from a small render with the card hidden; measured when placed or moved), and a soft shadow lies under the feet.
 // Shot pictures include the cards (they are in the render). Kept in this browser: meta.cutouts
-// [{ id, feet [x,y,z], h (m), yaw (deg), aspect (w / h), mix (0–1), match { sm, ss, tm, ts } }],
+// [{ id, feet [x,y,z], h (m), yaw (deg), rot [x,y,z] (deg, after 화살표 turning), aspect (w / h), mix (0–1), match { sm, ss, tm, ts } }],
 // each cut-out PNG (untouched) in IndexedDB (api.putBlob "cut-<id>").
-import { Entity, StandardMaterial, Texture, Color, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT, BLEND_NORMAL, Layer } from 'playcanvas';
+import { Entity, StandardMaterial, Texture, Color, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT, BLEND_NORMAL, Layer, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'playcanvas';
 import { cutPeople } from './segment.js';
 
 const ICON = '<svg viewBox="0 0 20 20"><circle cx="10" cy="5" r="2.6"/><path d="M5 18v-4.5c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5V18"/><path d="M15.5 2.5v4M13.5 4.5h4"/></svg>';
 const MIX = 0.7;                                     // 빛 맞춤 to start with
 const uid = () => (Math.random().toString(36).slice(2) + '00000000').slice(0, 8);
 const r1 = (v) => Math.round(v * 10) / 10;
+const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
 function silhouette(canvas) {
   const W = canvas.width, H = canvas.height, r = Math.max(2, Math.round(H * 0.008));
@@ -87,7 +89,8 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
       + list.map((c, i) => `<div class="cut-item" data-id="${c.id}"><div class="cut-row"><b>${i + 1}</b>
         <button data-a="move" aria-pressed="${placing === c.id}">${placing === c.id ? '바닥을 누르세요' : '옮기기'}</button>
         <button data-a="down" title="작게">−</button><span>${c.h.toFixed(2)} m</span><button data-a="up" title="크게">+</button>
-        <button data-a="face" title="지금 카메라 쪽으로 돌리기">돌리기</button><button data-a="del" class="cut-del" title="지우기">✕</button></div>
+        <button data-a="face" title="지금 카메라 쪽으로 돌리기">돌리기</button><button data-a="arrows" aria-pressed="${fixing === c.id}" title="화살표로 위치 · 각도 · 크기 조절">화살표</button><button data-a="del" class="cut-del" title="지우기">✕</button></div>
+        ${fixing === c.id ? `<div class="cut-row cut-tools">${[['t', '이동'], ['r', '회전'], ['s', '크기']].map(([k, t]) => `<button data-a="tool" data-t="${k}" aria-pressed="${tool === k}">${t}</button>`).join('')}<button data-a="arrows">끝</button><small>색 화살표 · 고리 · 상자를 끌어 조절</small></div>` : ''}
         <label class="cut-mix">빛 맞춤<input type="range" data-a="mix" min="0" max="100" value="${Math.round((c.mix ?? MIX) * 100)}"><button data-a="remeasure" title="지금 자리의 빛을 다시 읽기">다시 읽기</button></label></div>`).join('')
       + '<p class="cut-note">빛 맞춤: 사람의 색을 주변 장면의 색에 맞춥니다. 사진 한 장에 여러 사람이 있으면 한 장의 카드로 섭니다.</p>';
   }
@@ -96,7 +99,9 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
     const a = e.target.closest('button[data-a]')?.dataset.a, c = itemOf(e); if (!a || !c) return;
     if (a === 'move') { placing = placing === c.id ? null : c.id; render(); }
     if (a === 'up' || a === 'down') { c.h = Math.round(Math.max(0.3, Math.min(5, c.h + (a === 'up' ? 0.05 : -0.05))) * 100) / 100; place(c); render(); save(); }
-    if (a === 'face') { faceCamera(c); place(c); save(); }
+    if (a === 'face') { faceCamera(c); place(c); save(); if (fixing === c.id) useTool(tool); }
+    if (a === 'arrows') startFix(c);
+    if (a === 'tool') useTool(e.target.closest('[data-t]').dataset.t);
     if (a === 'remeasure') measure(c).then(save);
     if (a === 'del') remove(c);
   });
@@ -166,7 +171,9 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
     e.shadow.setLocalScale(sw, 1, sw * 0.6);
     e.shadow.setLocalPosition(0, 0.01 / scale(), 0);  // just above the floor
     e.ent.setPosition(c.feet[0], c.feet[1], c.feet[2]);
-    e.ent.setEulerAngles(0, c.yaw, 0);
+    const r = c.rot || [0, c.yaw, 0];
+    e.ent.setEulerAngles(r[0], r[1], r[2]);
+    e.ent.setLocalScale(1, 1, 1);                    // a size from the 크기 gizmo has gone into c.h
     getViewer().app.renderNextFrame = true;
   }
   function tone(c) {
@@ -203,6 +210,50 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
   function faceCamera(c) {
     const p = getCam().getPosition();
     c.yaw = Math.round(Math.atan2(p.x - c.feet[0], p.z - c.feet[2]) * 180 / Math.PI * 10) / 10;
+    delete c.rot;                                    // upright again
+  }
+
+  // ---------------------------------------------------------------- 화살표: the engine's gizmos move / turn / size a card
+  let gz = null, fixing = null, tool = 't';         // fixing: the card id; tool: t (이동) · r (회전) · s (크기)
+  function gizmos() {
+    if (gz) return gz;
+    const app = getViewer().app, cc = getCam().camera, layer = Gizmo.createLayer(app);
+    cc.layers = [...cc.layers, layer.id];
+    gz = { t: new TranslateGizmo(cc, layer), r: new RotateGizmo(cc, layer), s: new ScaleGizmo(cc, layer) };
+    gz.s.uniform = true;                             // one size for the whole card
+    for (const g of Object.values(gz)) { g.size = 1.6; g.on('transform:end', fromGizmo); }
+    app.on('update', () => { if (fixing) app.renderNextFrame = true; });   // the viewer draws on demand
+    // a press on an arrow is the arrow's alone: the viewer's camera listens on the same canvas, before the gizmo, so the
+    // press is caught on the way down (capture) and handed to the gizmo only.
+    // shortcut: uses the gizmo's private _getSelection/_onPointerDown (engine 2.24, as Into the Frame); recheck on updates
+    root.addEventListener('pointerdown', (e) => {
+      const g = fixing && gz[tool];
+      if (!g || e.target !== app.graphicsDevice.canvas || !g._getSelection(e.offsetX, e.offsetY)[0]) return;
+      e.stopPropagation();
+      g._onPointerDown(e);
+    }, true);
+    return gz;
+  }
+  function useTool(t) {
+    tool = t;
+    const g = gizmos(), node = fixing && ents.get(fixing)?.ent;
+    for (const [k, x] of Object.entries(g)) { x.detach(); if (k === t && node) x.attach([node]); }
+    render();
+  }
+  function startFix(c) {
+    fixing = fixing === c.id ? null : c.id; placing = null;
+    if (fixing) useTool(tool);
+    else { for (const x of Object.values(gz || {})) x.detach(); render(); }
+  }
+  /** after a drag: the card's new place, turn and size into its record */
+  function fromGizmo() {
+    const c = list.find((x) => x.id === fixing), e = c && ents.get(c.id); if (!e) return;
+    const p = e.ent.getPosition(), r = e.ent.getEulerAngles(), k = e.ent.getLocalScale().x;
+    const moved = Math.hypot(p.x - c.feet[0], p.z - c.feet[2]) > 1e-3;
+    c.feet = [p.x, p.y, p.z].map(r4); c.rot = [r.x, r.y, r.z].map(r1); c.yaw = c.rot[1];
+    if (Math.abs(k - 1) > 1e-4) c.h = Math.round(Math.max(0.3, Math.min(5, c.h * k)) * 100) / 100;
+    place(c); useTool(tool); save();
+    if (moved) measure(c).then(save);              // a new spot: read its light again
   }
   /** where the view's centre meets the floor, 1–6 m ahead (looking up or level: 3 m ahead) */
   function ahead() {
@@ -241,6 +292,7 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
     if (e) { e.ent.destroy(); e.mats.forEach((m) => m.destroy()); e.texs.forEach((t) => t.destroy()); ents.delete(c.id); }
     list = list.filter((x) => x.id !== c.id);
     if (placing === c.id) placing = null;
+    if (fixing === c.id) { fixing = null; for (const x of Object.values(gz || {})) x.detach(); }
     api.dropBlob(id, `cut-${c.id}`).catch(() => {});
     getViewer().app.renderNextFrame = true;
     render(); save();

@@ -17,7 +17,10 @@ Talk to the owner in Korean; keep UI text Korean.
 - Places: outdoor, deep, layered (the autumn forest was liked best; tourist spots like 광화문 are not). Now one place:
   `scenes/ginkgo` (서울숲 은행나무, `261110 Seoul Forest\[SeoulForest] 03 Ginkgo Tree.ply`, 5.0M splats, 115 MB in 121 files)
   until film locations are scanned. Floor set in meta.json (ground.y 0.087 = median of 20 floor picks, path ±0.1;
-  scale 1, not measured). No geo / north yet.
+  ground.scale 0.929 m per unit: from the capture's camera path (Spirula dataset
+  `VID_20261110_134244_00_025_dataset/.progress/model.bin`, 164-byte records, [R|t] float32 at the start, t = camera
+  centre, same frame as the splat). The first lap (stick fully up, about 2.45 m) runs 2.64 units above the ground
+  (IQR 2.60–2.68); the chest lap starts near 1.5 units but drifts lower, so it was not used). No geo / north yet.
 - GitHub: `Alpineotter-boku/scene-memory` (public), Pages from `main` root → https://alpineotter-boku.github.io/scene-memory/
   Commit / push only when the owner asks ("올려줘"). `index.html` has `noindex, nofollow`; remove it when going public.
 
