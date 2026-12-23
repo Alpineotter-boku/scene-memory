@@ -151,3 +151,4 @@ body:not(.can-upload) label.btn.primary { display: none; }
 .card p.place { margin-top: 2px; font-size: 13.5px; color: var(--ink-2); }
 .card.soon { cursor: default; }
 .card.soon:hover .thumb img { transform: none; }
+.card .thumb .badge { top: auto; bottom: 10px; } /* a poster has its title at the top */
