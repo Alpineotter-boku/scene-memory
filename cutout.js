@@ -5,11 +5,12 @@
 // photo is cut off (the card is padded with nothing down to there), so a half-body photo does not stand on its knees; then 옮기기 (click the floor), 키 −/+, 돌리기 (face the camera again), 지우기, and
 // 화살표: the engine's gizmos (as Into the Frame's 사진 위치 수정) to move / turn / size it freely.
 // To sit in the scene's light: 빛 맞춤 pulls the cut-out's colours toward the scene around it (per channel mean / spread,
-// read from a small render with the card hidden; measured when placed or moved), and a soft shadow lies under the feet.
+// read from a small render with the card hidden; measured when placed or moved). No shadow under the feet: photos often end above them, and moving such a card up
+// and down left the shadow at the photo's edge, which looked wrong.
 // Shot pictures include the cards (they are in the render). Kept in this browser: meta.cutouts
 // [{ id, feet [x,y,z], fx (feet across the card, 0–1), h (m, head to feet), yaw (deg), rot [x,y,z] (deg, after 화살표 turning), aspect (w / h), mix (0–1), match { sm, ss, tm, ts } }],
 // each cut-out PNG (untouched) in IndexedDB (api.putBlob "cut-<id>").
-import { Entity, StandardMaterial, Texture, Color, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT, BLEND_NORMAL, Layer, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'playcanvas';
+import { Entity, StandardMaterial, Texture, Color, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'playcanvas';
 import { cutPeople, feetOf } from './segment.js?v=20261223';
 
 const ICON = '<svg viewBox="0 0 20 20"><circle cx="10" cy="5" r="2.6"/><path d="M5 18v-4.5c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5V18"/><path d="M15.5 2.5v4M13.5 4.5h4"/></svg>';
@@ -123,27 +124,6 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
   });
 
   // ---------------------------------------------------------------- the cards in the scene
-  let shadowMat = null, shadowLayer = null;
-  /** a soft dark ellipse for under the feet (one texture, material and layer for every card). Its own layer, drawn
-   *  after the splats: in the scene's layer the floor splats were drawn over it */
-  function shadowMaterial(app) {
-    if (shadowMat) return shadowMat;
-    shadowLayer = new Layer({ name: 'cutout-shadow' });
-    app.scene.layers.push(shadowLayer);
-    const cc = getCam().camera; cc.layers = [...cc.layers, shadowLayer.id];
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-    const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(0,0,0,.78)'); gr.addColorStop(0.35, 'rgba(0,0,0,.55)'); gr.addColorStop(0.7, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    const tex = new Texture(app.graphicsDevice, { name: 'cut-shadow', width: 128, height: 128, format: PIXELFORMAT_SRGBA8, mipmaps: true });
-    tex.setSource(cv);
-    const m = shadowMat = new StandardMaterial();
-    m.useLighting = false; m.useSkybox = false; m.useFog = false;
-    m.diffuse = new Color(0, 0, 0); m.emissive = new Color(0, 0, 0);
-    m.opacityMap = tex; m.opacityMapChannel = 'a'; m.blendType = BLEND_NORMAL; m.depthWrite = false;
-    m.update();
-    return m;
-  }
   function make(c, canvas) {
     const app = getViewer().app;
     const texOf = (cv) => { const t = new Texture(app.graphicsDevice, { name: 'cutout', width: cv.width, height: cv.height, format: PIXELFORMAT_SRGBA8, mipmaps: true }); t.setSource(cv); return t; };
@@ -164,24 +144,15 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
       quad.setLocalEulerAngles(90, 0, 0);            // the plane (facing +Y) stands up, facing +Z
       ent.addChild(quad); quads.push(quad);
     }
-    // shortcut: the shadow is blended over everything drawn before it, so a tree trunk standing in front of the feet
-    // gets it too (splats write no depth; the card does, so the person's own legs stay clear); fine in the open
-    const shadow = new Entity('cutout-shadow');
-    const sm = shadowMaterial(app);
-    shadow.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: false, layers: [shadowLayer.id] });
-    shadow.render.material = sm;
-    ent.addChild(shadow);
     app.root.addChild(ent);
-    ents.set(c.id, { ent, quads, shadow, mats, texs, src: canvas });
+    ents.set(c.id, { ent, quads, mats, texs, src: canvas });
     place(c);
   }
   /** size, feet and turn from the record */
   function place(c) {
     const e = ents.get(c.id); if (!e) return;
-    const h = c.h / scale(), w = h * c.aspect, sw = Math.max(w * 1.6, h * 0.45);
+    const h = c.h / scale(), w = h * c.aspect;
     for (const q of e.quads) { q.setLocalScale(w, 1, h); q.setLocalPosition((0.5 - (c.fx ?? 0.5)) * w, h / 2, 0); }   // feet on the spot
-    e.shadow.setLocalScale(sw, 1, sw * 0.6);
-    e.shadow.setLocalPosition(0, 0.01 / scale(), 0);  // just above the floor
     e.ent.setPosition(c.feet[0], c.feet[1], c.feet[2]);
     const r = c.rot || [0, c.yaw, 0];
     e.ent.setEulerAngles(r[0], r[1], r[2]);

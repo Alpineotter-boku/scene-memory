@@ -15,8 +15,8 @@ Talk to the owner in Korean; keep UI text Korean.
   off at the knees or waist; the card is padded with nothing down to there, so the cut-off body floats at its true
   height instead of standing on its knees. No body found: the cut-out's bottom.
   To blend in: 빛 맞춤 (per-channel colour transfer toward the scene right around the card, read from a 320 px render
-  with the card hidden; slider 0–100 %, 70 % by default; 다시 읽기) and a soft shadow under the feet, in its own layer
-  after the splats (the floor splats covered it in the scene's layer).
+  with the card hidden; slider 0–100 %, 70 % by default; 다시 읽기). A shadow under the feet was tried and removed: photos often
+  end above the feet, so the shadow sat at the photo's edge when the card was moved up or down.
 - Places: outdoor, deep, layered (the autumn forest was liked best; tourist spots like 광화문 are not). Now one place:
   `scenes/ginkgo` (서울숲 은행나무, `261110 Seoul Forest\[SeoulForest] 03 Ginkgo Tree.ply`, 5.0M splats, 115 MB in 121 files)
   until film locations are scanned. Floor set in meta.json (ground.y 0.087 = median of 20 floor picks, path ±0.1;

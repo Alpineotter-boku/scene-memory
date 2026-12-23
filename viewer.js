@@ -12,7 +12,7 @@ import { createSun } from './sun.js';
 import { createShots } from './shots.js';
 import { createPlan } from './plan.js';
 import { createDesign } from './design.js';
-import { createCutouts } from './cutout.js?v=20261223';
+import { createCutouts } from './cutout.js?v=20261223b';
 import { LEVEL0, levelDesign, levelPoint } from './geo.js';
 import { PROJECTION_PERSPECTIVE } from 'playcanvas';
 
