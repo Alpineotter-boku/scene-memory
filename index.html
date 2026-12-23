@@ -7,41 +7,42 @@
 <title>Scene Memory — 장소 고르기</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261223">
+<link rel="stylesheet" href="style.css?v=20261223b">
 </head>
 <body>
 <main>
   <section class="wrap intro">
     <p class="kicker">Scene Memory</p>
-    <h1>영화 속 그 장소에서,<br>나의 기억을 한 장 남깁니다. <span class="en">Virtual memories in film places</span></h1>
-    <p class="intro-lead">좋아하는 영화나 드라마의 촬영지를 3D로 기록한 <b>디지털 트윈</b>이 있습니다. 그 안에 들어가 카메라 앵글을 고르고, 내 사진 속 인물을 데려와 세운 뒤 한 장을 찍습니다. 가 본 적 없는 장면 속에 내가 서 있는 사진, 곧 <b>가상의 기억</b>이 남습니다.</p>
-    <ol class="steps">
-      <li><b>들어가기</b><span>촬영지를 실제 크기 그대로 옮겨 놓은 3D 공간을 걸어 다닙니다.</span></li>
-      <li><b>앵글 잡기</b><span>촬영감독처럼 카메라 위치와 화각을 골라 장면을 만듭니다.</span></li>
-      <li><b>나를 세우기</b><span>내 사진에서 사람만 오려 내 그 자리에 세웁니다. 빛과 크기는 공간에 맞춰집니다.</span></li>
-      <li><b>기억 남기기</b><span>주인공처럼 그 장면 속에 선 나를 사진으로 남깁니다.</span></li>
+    <h1>멀리 있어도,<br>우리는 그곳에 함께 있었습니다.</h1>
+    <p class="intro-lead">영화 속 그 장소에서, 함께하지 못한 사람과 가상의 기억을 남깁니다.</p>
+    <img class="hero" src="intro/hero.webp" width="1774" height="887" alt="빛의 점으로 이루어진 가을 가로수길, 벤치에 나란히 기대앉은 두 사람의 뒷모습">
+    <ol class="story">
+      <li><img src="intro/1.webp?v=2" width="600" height="800" alt="멀리 떨어진 두 사람이 각자의 방에서 통화하며 같은 드라마의 가로수길 장면을 보는 모습"><p>둘이 함께 좋아하던 장면이 있었습니다.</p></li>
+      <li><img src="intro/2.webp?v=2" width="600" height="800" alt="두 노트북에서 뻗어 나온 빛의 점들이 하나의 가로수길이 되고, 그 길을 두 사람이 함께 걷는 모습"><p>가지 못한 그곳을, 화면 너머로 함께 걸었습니다.</p></li>
+      <li><img src="intro/3.webp?v=2" width="600" height="800" alt="두 사진에서 오려 낸 두 사람을 노트북 화면 속 가로수길에 나란히 세우는 모습"><p>그날을 남기고 싶어, 사진을 한 장씩 모았습니다.</p></li>
+      <li><img src="intro/4.webp?v=2" width="600" height="800" alt="각자의 방에서 가로수길에 함께 선 사진을 바라보는 두 사람"><p>가 본 적 없는 곳이, 우리의 기억이 되었습니다.</p></li>
     </ol>
-    <div class="why">
-      <p>멀리 떨어져 사는 연인이 같은 장소의 디지털 트윈에 각자 자신을 세우면, 함께 가지 못한 곳에서 함께 찍은 사진이 생깁니다. 장소의 기록이 개인의 기억으로 이어지는 방식입니다.</p>
-      <p class="research">디지털 트윈 공간에 들어가 버추얼 메모리를 캡처하는 방식에 관한 연구 · 서강대학교 아트&amp;테크놀로지 이형복</p>
-    </div>
   </section>
   <section class="wrap lib-head">
     <div>
       <h2>장소 <span class="en">Places</span></h2>
-      <p class="lead">장소를 골라 들어가 보세요.</p>
     </div>
   </section>
   <div class="wrap"><hr class="rule"></div>
   <section id="scenes" class="wrap scenes grid"></section>
+  <p class="wrap foot">디지털 트윈 공간에 들어가 버추얼 메모리를 캡처하는 방식에 관한 연구 · 서강대학교 아트&amp;테크놀로지 이형복</p>
 </main>
 <script type="module">
-  // scenes/index.json lists the places; each lives in scenes/<id>/ (meta.json, thumb.jpg, scene/ LOD files)
+  // scenes/index.json lists the places (work / year / place: the film or drama and where in it; soon: not scanned yet, no link); each lives in scenes/<id>/ (meta.json, thumb.jpg, scene/ LOD files)
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const list = await (await fetch('scenes/index.json')).json();
-  document.getElementById('scenes').innerHTML = list.map((s) => `<a class="card" href="viewer.html?id=${encodeURIComponent(s.id)}">
-    <div class="thumb"><img src="scenes/${encodeURIComponent(s.id)}/thumb.jpg" alt="" loading="lazy"></div>
-    <div class="meta"><h3>${esc(s.name)}</h3></div></a>`).join('');
+  document.getElementById('scenes').innerHTML = list.map((s) => {
+    const id = encodeURIComponent(s.id);
+    const title = s.work ? `<h3>${esc(s.work)}${s.year ? ` <small>${esc(s.year)}</small>` : ''}</h3><p class="place">${esc(s.place || s.name)}</p>` : `<h3>${esc(s.name)}</h3>`;
+    const body = `<div class="thumb"><img src="scenes/${id}/thumb.jpg" alt="${esc(s.work || s.name)}" loading="lazy">${s.badge ? `<span class="badge">${esc(s.badge)}</span>` : ''}</div>
+    <div class="meta">${title}${s.note ? `<p class="place">${esc(s.note)}</p>` : ''}${s.credit ? `<p>${esc(s.credit)}</p>` : ''}</div>`;
+    return s.soon ? `<div class="card soon">${body}</div>` : `<a class="card" href="viewer.html?id=${id}">${body}</a>`;
+  }).join('');
 </script>
 </body>
 </html>
