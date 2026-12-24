@@ -7,7 +7,7 @@
 <title>Scene Memory — 장소 고르기</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261223c">
+<link rel="stylesheet" href="style.css?v=20261224b">
 </head>
 <body>
 <main>
@@ -33,13 +33,13 @@
   <p class="wrap foot">디지털 트윈 공간에 들어가 버추얼 메모리를 캡처하는 방식에 관한 연구 · 서강대학교 아트&amp;테크놀로지 이형복</p>
 </main>
 <script type="module">
-  // scenes/index.json lists the places (work / year / place: the film or drama and where in it; soon: not scanned yet, no link); each lives in scenes/<id>/ (meta.json, thumb.jpg, scene/ LOD files)
+  // scenes/index.json lists the places (work / year / place: the film or drama and where in it; soon: not scanned yet, no link; still: scenes/<id>/still.jpg, the place in the work, small over the poster); each lives in scenes/<id>/ (meta.json, thumb.jpg, scene/ LOD files)
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const list = await (await fetch('scenes/index.json')).json();
   document.getElementById('scenes').innerHTML = list.map((s) => {
     const id = encodeURIComponent(s.id);
     const title = s.work ? `<h3>${esc(s.work)}${s.year ? ` <small>${esc(s.year)}</small>` : ''}</h3><p class="place">${esc(s.place || s.name)}</p>` : `<h3>${esc(s.name)}</h3>`;
-    const body = `<div class="thumb"><img src="scenes/${id}/thumb.jpg" alt="${esc(s.work || s.name)}" loading="lazy">${s.badge ? `<span class="badge">${esc(s.badge)}</span>` : ''}</div>
+    const body = `<div class="thumb${s.still ? ' has-still' : ''}"><img src="scenes/${id}/thumb.jpg" alt="${esc(s.work || s.name)}" loading="lazy">${s.still ? `<img class="still" src="scenes/${id}/still.jpg" alt="작품 속 ${esc(s.place || s.name)}" loading="lazy">` : ''}${s.badge ? `<span class="badge">${esc(s.badge)}</span>` : ''}</div>
     <div class="meta">${title}${s.note ? `<p class="place">${esc(s.note)}</p>` : ''}${s.credit ? `<p>${esc(s.credit)}</p>` : ''}</div>`;
     return s.soon ? `<div class="card soon">${body}</div>` : `<a class="card" href="viewer.html?id=${id}">${body}</a>`;
   }).join('');

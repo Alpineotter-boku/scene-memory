@@ -152,3 +152,8 @@ body:not(.can-upload) label.btn.primary { display: none; }
 .card.soon { cursor: default; }
 .card.soon:hover .thumb img { transform: none; }
 .card .thumb .badge { top: auto; bottom: 10px; } /* a poster has its title at the top */
+/* poster + the place in the work (index.json still): the poster keeps its title at the bottom, the still sits top right */
+.thumb.has-still > img:first-child { object-position: center bottom; }
+.thumb img.still { position: absolute; right: 10px; top: 10px; width: 40%; height: auto; aspect-ratio: 3 / 2; border: 2px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.card .thumb.has-still .badge { top: 10px; bottom: auto; }
+.card:hover .thumb img.still { transform: none; }

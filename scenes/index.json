@@ -13,12 +13,14 @@
  {
   "id": "kpop-demon-hunters",
   "name": "낙산공원",
-  "work": "K팝 데몬헌터스",
+  "work": "케이팝 데몬 헌터스",
   "year": "2025",
   "place": "낙산공원 성곽길",
   "note": "서울 성곽을 따라 도시 야경이 내려다보이는 언덕입니다.",
   "badge": "스캔 준비 중",
-  "soon": true
+  "soon": true,
+  "still": true,
+  "credit": "이미지: 넷플릭스 「케이팝 데몬 헌터스」"
  },
  {
   "id": "ginkgo",
