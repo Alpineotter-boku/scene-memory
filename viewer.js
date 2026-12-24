@@ -36,7 +36,7 @@ async function openScene() {
   if (!id) { message('장면이 지정되지 않았습니다', true); return; }
   try { meta = await api.get(id); } catch (e) { meta = null; }
   if (!meta) { message('장면을 찾을 수 없습니다', true); return; }
-  document.title = `${meta.name} — Scene Memory`;
+  document.title = `${meta.name} — WalkInScene`;
   $('name').textContent = meta.name;
   const levels = meta.lod_counts ? ` · ${meta.lod_counts.length}단계` : '';
   $('sub').textContent = `${fmtCount(meta.splats)} 스플랫${levels} · ${Math.round((meta.light_size || 0) / 1e6)} MB`;

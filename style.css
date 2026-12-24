@@ -29,7 +29,7 @@ button { font: inherit; color: inherit; }
 
 /* library head */
 .lib-head { padding-top: 40px; padding-bottom: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-.kicker { margin: 0 0 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.kicker { margin: 0 0 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; color: var(--accent); }
 h1 { margin: 0; font-size: clamp(32px, 4.2vw, 48px); line-height: 1.1; font-weight: 650; letter-spacing: -0.05em; }
 h1 .en { font-size: .8em; margin-left: 8px; }
 .lead { margin: 10px 0 0; color: var(--ink-2); font-size: 14px; }
@@ -132,7 +132,7 @@ body:not(.can-upload) label.btn.primary { display: none; }
 .user-row em.pending { color: #b3261e; font-weight: 650; }
 .user-row .btn { height: 30px; padding: 0 10px; font-size: 13px; }
 
-/* intro: what Scene Memory is */
+/* intro: what WalkInScene is */
 .intro { padding-top: 56px; padding-bottom: 40px; }
 .intro-lead { max-width: 720px; margin: 22px 0 0; font-size: 16.5px; line-height: 1.75; color: var(--ink-2); }
 .lib-head h2 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.04em; }
