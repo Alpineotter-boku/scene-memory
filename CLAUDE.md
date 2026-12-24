@@ -46,6 +46,7 @@ then http://127.0.0.1:8097/.
 | shots.js | saved camera angles (컷) and their pictures; 장면 보정 panel parts (level, floor, scale, anchor) |
 | plan.js · design.js · people3d.js | plan view; cameras and people (silhouettes + blocking) placed from above |
 | cutout.js · segment.js | people cut out of a photo (MediaPipe selfie segmenter, vendor/mp, offline) as cards in the scene; panel top left |
+| phone.js · send.html · vendor/peer | photo from a phone (2026-12-24): person+ menu → "휴대폰으로 보내기 (QR)" → QR of send.html?p=<peer id>; the phone shrinks the photo to 2048 px JPEG and sends it over WebRTC (PeerJS 1.5.4, free 0.peerjs.com signalling + its TURN). Needs internet on both; tested tab-to-tab, not yet on a real phone |
 | sun.js · geo.js | sun path, GPS from capture video, 장면 보정 (location, north arrow) |
 | vendor/pc | PlayCanvas + supersplat-viewer (MIT). vendor/st + tools/ are the PLY converter, unused here (left from Previz) |
 

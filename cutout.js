@@ -90,7 +90,22 @@ export function createCutouts({ root, bar, meta, id, api, toast, getViewer, getC
   panel.className = 'sun-panel cut-panel'; panel.hidden = true;
   root.appendChild(panel);
   for (const t of ['keydown', 'keyup']) panel.addEventListener(t, (e) => e.stopPropagation());
-  btn.addEventListener('click', () => file.click());
+  // where the photo comes from: this computer, or a phone through a QR code (phone.js)
+  const pick = document.createElement('div');
+  pick.className = 'cut-pick'; pick.hidden = true;
+  pick.innerHTML = '<button data-p="file">이 컴퓨터에서 고르기</button><button data-p="phone">휴대폰으로 보내기 (QR)</button>';
+  root.appendChild(pick);
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation(); pick.hidden = !pick.hidden; if (pick.hidden) return;
+    const b = btn.getBoundingClientRect(), r = root.getBoundingClientRect();     // above the button, kept on screen
+    pick.style.left = `${Math.max(8, Math.min(b.left - r.left, r.width - pick.offsetWidth - 8))}px`; pick.style.right = 'auto';
+  });
+  document.addEventListener('click', () => { pick.hidden = true; });
+  pick.addEventListener('click', (e) => {
+    const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return;
+    if (p === 'file') file.click();
+    else import('./phone.js?v=20261224c').then((m) => m.openPhoneBox(root, addFromPhoto, toast));
+  });
   file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; if (f) addFromPhoto(f); });
 
   const scale = () => getGround()?.scale || 1;       // metres per scene unit
